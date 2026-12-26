@@ -51,6 +51,10 @@ jobs:
 
       - name: Run unit tests
         shell: bash
+        env:
+          # The full schema matrix under the race detector can exceed Go's
+          # default ten-minute package timeout on slower runners.
+          GOFLAGS: -timeout=30m
         run: script/test
 
       - name: Build
