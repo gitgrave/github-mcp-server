@@ -19,6 +19,7 @@ func TestPublicRepoContributionToolScopeAccess(t *testing.T) {
 	}{
 		{name: "fork_repository", tool: ForkRepository(translations.NullTranslationHelper)},
 		{name: "create_branch", tool: CreateBranch(translations.NullTranslationHelper)},
+		{name: "create_tag", tool: CreateTag(translations.NullTranslationHelper)},
 		{name: "create_pull_request", tool: CreatePullRequest(translations.NullTranslationHelper)},
 		{name: "issue_write", tool: IssueWrite(translations.NullTranslationHelper)},
 		{name: "add_issue_comment", tool: AddIssueComment(translations.NullTranslationHelper)},
@@ -47,6 +48,7 @@ func TestPublicRepoContributionToolsVisibleToPATs(t *testing.T) {
 	tools := []inventory.ServerTool{
 		ForkRepository(translations.NullTranslationHelper),
 		CreateBranch(translations.NullTranslationHelper),
+		CreateTag(translations.NullTranslationHelper),
 		PushFiles(translations.NullTranslationHelper),
 		CreatePullRequest(translations.NullTranslationHelper),
 		IssueWrite(translations.NullTranslationHelper),

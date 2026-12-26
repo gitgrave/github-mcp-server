@@ -24,12 +24,21 @@
         "type": "string"
       },
       "files": {
-        "description": "Array of file objects to push, each object with path (string) and content (string)",
+        "description": "Files to commit together, each with path, content and optional encoding (utf-8 or base64).",
         "items": {
           "additionalProperties": false,
           "properties": {
             "content": {
-              "description": "file content",
+              "description": "Complete file content. Send plain text unless encoding is set to base64.",
+              "type": "string"
+            },
+            "encoding": {
+              "default": "utf-8",
+              "description": "Use utf-8 for plain text (default) or base64 for binary content encoded as standard Base64.",
+              "enum": [
+                "utf-8",
+                "base64"
+              ],
               "type": "string"
             },
             "path": {

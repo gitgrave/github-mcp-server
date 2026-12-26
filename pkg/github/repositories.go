@@ -482,8 +482,9 @@ SHA MUST be provided for existing file updates.
 					},
 					"content": {
 						Type:        "string",
-						Description: "Content of the file, exactly as it should appear once written. Do not base64-encode it; this server does that before calling the REST API.",
+						Description: "Complete file content. Send plain text unless encoding is set to base64.",
 					},
+					"encoding": fileEncodingSchema(),
 					"message": {
 						Type:        "string",
 						Description: "Commit message",
@@ -524,7 +525,7 @@ SHA MUST be provided for existing file updates.
 				return utils.NewToolResultError(fmt.Sprintf("invalid path: %s", err)), nil, nil
 			}
 			content := input.Content
-			if content == "" {
+			if content == "" && input.Encoding != "base64" {
 				return utils.NewToolResultError("missing required parameter: content"), nil, nil
 			}
 			message := input.Message
@@ -536,8 +537,14 @@ SHA MUST be provided for existing file updates.
 				return utils.NewToolResultError("missing required parameter: branch"), nil, nil
 			}
 
-			// json.Marshal encodes byte arrays with base64, which is required for the API.
-			contentBytes := []byte(content)
+			// The Contents API client encodes raw bytes as Base64 on the wire.
+			contentBytes, err := decodeBinaryContent(content, input.Encoding)
+			if err != nil {
+				return utils.NewToolResultError(err.Error()), nil, nil
+			}
+			if contentBytes == nil {
+				contentBytes = []byte(content)
+			}
 
 			// Create the file options
 			opts := &github.RepositoryContentFileOptions{
@@ -1691,7 +1698,7 @@ func PushFiles(t translations.TranslationHelperFunc) inventory.ServerTool {
 					},
 					"files": {
 						Type:        "array",
-						Description: "Array of file objects to push, each object with path (string) and content (string)",
+						Description: "Files to commit together, each with path, content and optional encoding (utf-8 or base64).",
 						Items: &jsonschema.Schema{
 							Type:                 "object",
 							AdditionalProperties: &jsonschema.Schema{Not: &jsonschema.Schema{}},
@@ -1702,8 +1709,9 @@ func PushFiles(t translations.TranslationHelperFunc) inventory.ServerTool {
 								},
 								"content": {
 									Type:        "string",
-									Description: "file content",
+									Description: "Complete file content. Send plain text unless encoding is set to base64.",
 								},
+								"encoding": fileEncodingSchema(),
 							},
 							Required: []string{"path", "content"},
 						},
@@ -1750,13 +1758,16 @@ func PushFiles(t translations.TranslationHelperFunc) inventory.ServerTool {
 				if file.Content == nil {
 					return utils.NewToolResultError("each file must have content"), nil, nil
 				}
-				content := *file.Content
+				// Validate the entire batch before any branch, file or blob writes.
+				if _, err := decodeBinaryContent(*file.Content, file.Encoding); err != nil {
+					return utils.NewToolResultError(fmt.Sprintf("%s: %s", filePath, err)), nil, nil
+				}
 
 				entries = append(entries, &github.TreeEntry{
 					Path:    new(filePath),
 					Mode:    new("100644"),
 					Type:    new("blob"),
-					Content: new(content),
+					Content: file.Content,
 				})
 			}
 
@@ -1831,6 +1842,26 @@ func PushFiles(t translations.TranslationHelperFunc) inventory.ServerTool {
 				}
 
 				baseCommit = base
+			}
+
+			// Inline tree content is UTF-8 only. Send prevalidated Base64 directly
+			// to the Blobs API and use only its SHA in the tree.
+			for i, file := range input.Files {
+				if file.Encoding != "base64" {
+					continue
+				}
+				blob, blobResp, err := client.Git.CreateBlob(ctx, owner, repo, github.Blob{
+					Content: file.Content, Encoding: new("base64"),
+				})
+				if err != nil {
+					return ghErrors.NewGitHubAPIErrorResponse(ctx, "failed to create blob for "+file.Path, blobResp, err), nil, nil
+				}
+				_ = blobResp.Body.Close()
+				if blob.GetSHA() == "" {
+					return utils.NewToolResultError("GitHub returned no blob SHA for " + file.Path), nil, nil
+				}
+				entries[i].SHA = blob.SHA
+				entries[i].Content = nil
 			}
 
 			// Create a new tree with the file entries (baseCommit is now guaranteed to exist)

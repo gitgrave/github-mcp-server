@@ -22,6 +22,7 @@ type CreateOrUpdateFileInput struct {
 	Repo              string `json:"repo"`
 	Path              string `json:"path"`
 	Content           string `json:"content"`
+	Encoding          string `json:"encoding,omitempty"`
 	Message           string `json:"message"`
 	Branch            string `json:"branch"`
 	SHA               string `json:"sha,omitempty"`
@@ -67,8 +68,35 @@ type CreateBranchInput struct {
 }
 
 type PushFileInput struct {
-	Path    string  `json:"path"`
-	Content *string `json:"content"`
+	Path     string  `json:"path"`
+	Content  *string `json:"content"`
+	Encoding string  `json:"encoding,omitempty"`
+}
+
+func fileEncodingSchema() *jsonschema.Schema {
+	return &jsonschema.Schema{
+		Type:        "string",
+		Description: "Use utf-8 for plain text (default) or base64 for binary content encoded as standard Base64.",
+		Enum:        inventory.EnumSchema("utf-8", "base64").Enum,
+		Default:     json.RawMessage(`"utf-8"`),
+	}
+}
+
+// decodeBinaryContent returns nil for literal text. Direct handler calls can
+// bypass MCP schema validation, so reject unknown encodings here too.
+func decodeBinaryContent(content, encoding string) ([]byte, error) {
+	switch encoding {
+	case "", "utf-8":
+		return nil, nil
+	case "base64":
+		data, err := base64.StdEncoding.Strict().DecodeString(content)
+		if err != nil {
+			return nil, fmt.Errorf("invalid base64 content: %w", err)
+		}
+		return data, nil
+	default:
+		return nil, fmt.Errorf("unsupported encoding %q: use utf-8 or base64", encoding)
+	}
 }
 
 type PushFilesInput struct {

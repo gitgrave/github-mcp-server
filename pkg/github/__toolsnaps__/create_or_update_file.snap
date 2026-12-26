@@ -29,7 +29,16 @@
         "type": "string"
       },
       "content": {
-        "description": "Content of the file, exactly as it should appear once written. Do not base64-encode it; this server does that before calling the REST API.",
+        "description": "Complete file content. Send plain text unless encoding is set to base64.",
+        "type": "string"
+      },
+      "encoding": {
+        "default": "utf-8",
+        "description": "Use utf-8 for plain text (default) or base64 for binary content encoded as standard Base64.",
+        "enum": [
+          "utf-8",
+          "base64"
+        ],
         "type": "string"
       },
       "message": {

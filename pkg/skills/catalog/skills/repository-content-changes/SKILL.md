@@ -44,6 +44,9 @@ everything; both are covered under confirmation below.
 - **`content` is the whole file, not a patch.** Both write paths replace the file
   entirely with what you send. Send the complete intended text, including the parts you
   did not change, or you will silently truncate the file.
+- For binary data, send the complete file as standard Base64 and set `encoding`
+  to `base64` on `create_or_update_file` or on each binary entry in `push_files`.
+  Leave text entries as plain UTF-8. Both kinds can share a commit.
 - **One commit or several?** Group by intent. Files that only make sense together
   belong in one `push_files` call; unrelated changes belong in separate commits with
   separate messages.

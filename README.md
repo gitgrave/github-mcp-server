@@ -1,6 +1,23 @@
 
 # GitHub MCP Server
 
+## Gitgrave fork
+
+This fork adds two capabilities to the self-hosted server's `repos` toolset.
+
+- Use `create_tag` with `owner`, `repo`, a tag name such as `v1.2.3` in `tag`, and the full commit `sha` from `get_commit`. Include a `message` for an annotated tag or omit it for a lightweight tag. Existing tags stay in place. Creating a tag can trigger workflows.
+- Use `encoding: "base64"` with standard Base64 in `content` for binary files. Set it on `create_or_update_file` or on individual files in `push_files`. The default is literal UTF-8 text. For example, `{"path":"sample.bin","encoding":"base64","content":"AP8="}` writes the two bytes `00 ff`. Single-file updates still require the current blob SHA.
+
+The [test and publish workflow](https://github.com/gitgrave/github-mcp-server/actions/workflows/go.yml)
+runs the UI and Go tests on Linux, macOS and Windows, with an MCP Inspector smoke test on Linux.
+After a successful run on `main` or `master`, it builds a Linux amd64/arm64 image at
+`ghcr.io/gitgrave/github-mcp-server` tagged with `latest`, the first seven commit SHA
+characters and a UTC build timestamp such as `v2016.12.26.182913`. A manual run on
+either branch goes through the same checks. The upstream hosted service and image
+referenced below do not include these fork changes.
+
+## Upstream documentation
+
 The GitHub MCP Server connects AI tools directly to GitHub's platform. This gives AI agents, assistants, and chatbots the ability to read repositories and code files, manage issues and PRs, analyze code, and automate workflows. All through natural language interactions.
 
 ### Use Cases
@@ -1472,7 +1489,8 @@ For negotiated supported protocol versions `2026-07-28` or newer, the consolidat
   - **OAuth Challenge Scopes**: `repo`, `workflow`
   - `allow_symlink_write`: Set true to update a symbolic link itself; content must be its new target path. (boolean, optional)
   - `branch`: Branch to create/update the file in (string, required)
-  - `content`: Content of the file, exactly as it should appear once written. Do not base64-encode it; this server does that before calling the REST API. (string, required)
+  - `content`: Complete file content. Send plain text unless encoding is set to base64. (string, required)
+  - `encoding`: Use utf-8 for plain text (default) or base64 for binary content encoded as standard Base64. (string, optional)
   - `message`: Commit message (string, required)
   - `owner`: Repository owner (username or organization) (string, required)
   - `path`: Path where to create/update the file (string, required)
@@ -1486,6 +1504,14 @@ For negotiated supported protocol versions `2026-07-28` or newer, the consolidat
   - `name`: Repository name (string, required)
   - `organization`: Organization to create the repository in (omit to create in your personal account) (string, optional)
   - `private`: Whether the repository should be private. Defaults to true (private) when omitted. (boolean, optional)
+
+- **create_tag** - Create Git tag
+  - **OAuth Challenge Scopes**: `repo`
+  - `message`: Annotation message. Omit for a lightweight tag. (string, optional)
+  - `owner`: Repository owner (string, required)
+  - `repo`: Repository name (string, required)
+  - `sha`: Full commit SHA to tag. Use get_commit to resolve a branch first. (string, required)
+  - `tag`: New tag name without the refs/tags/ prefix (string, required)
 
 - **delete_file** - Delete file
   - **OAuth Challenge Scopes**: `repo`, `workflow`
@@ -1598,7 +1624,7 @@ For negotiated supported protocol versions `2026-07-28` or newer, the consolidat
 - **push_files** - Push files to repository
   - **OAuth Challenge Scopes**: `repo`, `workflow`
   - `branch`: Branch to push to (string, required)
-  - `files`: Array of file objects to push, each object with path (string) and content (string) (object[], required)
+  - `files`: Files to commit together, each with path, content and optional encoding (utf-8 or base64). (object[], required)
   - `message`: Commit message (string, required)
   - `owner`: Repository owner (string, required)
   - `repo`: Repository name (string, required)

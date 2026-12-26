@@ -147,6 +147,13 @@ func typedRepositoryDeps(t *testing.T) BaseDeps {
 		"POST /repos/{owner}/{repo}/git/refs": func(w http.ResponseWriter, r *http.Request) {
 			var body github.CreateRef
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+			if body.Ref == "refs/tags/v1" {
+				assert.Equal(t, strings.Repeat("a", 40), body.SHA)
+				mockResponse(t, http.StatusCreated, &github.Reference{
+					Ref: &body.Ref, Object: &github.GitObject{Type: new("commit"), SHA: &body.SHA},
+				})(w, r)
+				return
+			}
 			assert.Equal(t, "refs/heads/feature", body.Ref)
 			assert.Equal(t, "base", body.SHA)
 			mockResponse(t, http.StatusCreated, ref)(w, r)
@@ -218,7 +225,7 @@ func TestTypedRepositoryOutputs(t *testing.T) {
 	tools := []inventory.ServerTool{
 		CreateOrUpdateFile(translate), CreateRepository(translate), DeleteRepository(translate),
 		GetFileContents(translate), ForkRepository(translate), DeleteFile(translate), CreateBranch(translate),
-		PushFiles(translate), GetTag(translate), ListReleases(translate), GetLatestRelease(translate),
+		CreateTag(translate), PushFiles(translate), GetTag(translate), ListReleases(translate), GetLatestRelease(translate),
 		GetReleaseByTag(translate), ListStarredRepositories(translate), StarRepository(translate),
 		UnstarRepository(translate), GetFileBlame(translate), ListRepositoryCollaborators(translate),
 	}
@@ -242,6 +249,7 @@ func TestTypedRepositoryOutputs(t *testing.T) {
 		{"create_repository", map[string]any{"name": "created", "private": false, "description": "public"}},
 		{"create_or_update_file", coord(map[string]any{"path": "new", "content": "plain text", "message": "change", "branch": "main"})},
 		{"create_branch", coord(map[string]any{"branch": "feature"})},
+		{"create_tag", coord(map[string]any{"tag": "v1", "sha": strings.Repeat("a", 40)})},
 		{"push_files", coord(map[string]any{"branch": "main", "message": "change", "files": []any{map[string]any{"path": "file", "content": ""}}})},
 		{"delete_file", coord(map[string]any{"path": "file", "message": "delete", "branch": "main"})},
 		{"fork_repository", coord(nil)},
@@ -314,7 +322,7 @@ func TestTypedRepositoryOutputs(t *testing.T) {
 			session := connectCommentVisibilityClient(t, server, version)
 			list, err := session.ListTools(context.Background(), nil)
 			require.NoError(t, err)
-			require.Len(t, list.Tools, 16, "deletion remains hidden without form elicitation")
+			require.Len(t, list.Tools, 17, "deletion remains hidden without form elicitation")
 			schemas := make(map[string]*jsonschema.Resolved)
 			for _, tool := range list.Tools {
 				var inputSchema jsonschema.Schema
@@ -390,6 +398,8 @@ func TestTypedRepositoryOutputs(t *testing.T) {
 						}
 					case call.name == "create_branch" || call.name == "push_files":
 						assert.JSONEq(t, `{"ref":"refs/heads/main","object":{"type":"commit","sha":"base"}}`, mustMarshalJSON(t, result.StructuredContent))
+					case call.name == "create_tag":
+						assert.JSONEq(t, `{"ref":"refs/tags/v1","object":{"type":"commit","sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}`, mustMarshalJSON(t, result.StructuredContent))
 					case call.name == "get_tag" && call.args["tag"] == "lightweight":
 						assert.JSONEq(t, `{"ref":"refs/heads/main","object":{"type":"commit","sha":"base"}}`, mustMarshalJSON(t, result.StructuredContent))
 					case call.name == "get_tag":
