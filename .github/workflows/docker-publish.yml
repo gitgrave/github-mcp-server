@@ -37,6 +37,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push both platforms
+        id: image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -53,3 +54,17 @@ jobs:
           build-args: VERSION=${{ steps.tags.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Report published image
+        env:
+          SHORT_SHA: ${{ steps.tags.outputs.short_sha }}
+          VERSION: ${{ steps.tags.outputs.version }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          {
+            echo '### Published image'
+            for tag in latest "$SHORT_SHA" "$VERSION"; do
+              printf -- '- `%s:%s`\n' "$IMAGE" "$tag"
+            done
+            printf '\nDigest `%s`\n' "$DIGEST"
+          } >> "$GITHUB_STEP_SUMMARY"
