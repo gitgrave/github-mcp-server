@@ -23,7 +23,8 @@ type CreateTagInput struct {
 
 // CreateTag creates a new tag without updating existing refs or publishing a release.
 func CreateTag(t translations.TranslationHelperFunc) inventory.ServerTool {
-	schema, err := inventory.CachedInputSchemaFor[CreateTagInput](nil)
+	// Registration adds the owner and repo routing headers to the advertised schema.
+	schema, err := inventory.CachedSchemaFor[CreateTagInput](nil)
 	if err != nil {
 		panic(fmt.Sprintf("failed to generate create_tag input schema: %v", err))
 	}
